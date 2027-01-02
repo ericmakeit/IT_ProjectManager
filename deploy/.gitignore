@@ -1,0 +1,9 @@
+# 真实配置与运行时卷，严禁入库
+.env
+.env.*
+!.env.example
+data/
+offline/images/
+*.sql
+*.sql.gz
+*.sha256

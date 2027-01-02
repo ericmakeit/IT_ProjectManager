@@ -1,0 +1,28 @@
+# 构建上下文为仓库根目录；排除敏感配置、依赖缓存与运行产物
+.git
+.gitignore
+.github
+.workbuddy
+output/
+docs/
+nul
+
+**/.env
+**/.env.*
+!deploy/.env.example
+
+**/node_modules
+**/dist
+**/target
+**/__pycache__
+**/*.pyc
+
+deploy/data/
+deploy/offline/
+**/*.bak
+**/*.log
+**/*.sql
+# V1 基线脚本唯一存放位置，必须重新纳入后端构建上下文
+!backend/src/main/resources/db/migration/*.sql
+**/*.sql.gz
+**/*.sha256

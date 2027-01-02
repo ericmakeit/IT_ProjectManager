@@ -7,3 +7,74 @@ output/
 # ===== Windows 保留设备名文件 =====
 # 该文件内容为内网主机 SSH 公钥，不入库
 nul
+
+# ===== 环境变量与私密文件 =====
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+.git-credentials
+*.secret
+secrets.*
+*.dump
+*.sql.gz
+*.bak
+*.bak-*
+
+# ===== 构建产物与缓存 =====
+target/
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+*.tsbuildinfo
+.eslintcache
+*.log
+logs/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# ===== 数据目录、备份与离线包 =====
+/data/
+/backups/
+/backup/
+/deploy/offline/
+/db/backup/
+*.tar.gz
+*.zip
+*.sqlite
+*.db
+
+# ===== 私有文档与本地配置 =====
+/docs/private/
+*-内网*.md
+*.private.md
+*.confidential.md
+*.secret.md
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# ===== 受控基线 SQL 与环境变量样板不得误忽略 =====
+!/backend/src/main/resources/db/migration/V1__baseline.sql
+!/db/migration/V1__baseline.sql
+!/db/verify-baseline.sql
+!/db/baseline/*.sql
+!/.env.example
+!/deploy/.env.example

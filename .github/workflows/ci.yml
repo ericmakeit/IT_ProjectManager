@@ -1,0 +1,86 @@
+# GitHub Actions 阶段 0 质量门禁
+# 与 Gitee Go 原生流水线 .workflow/ci.yml 执行同一套 scripts/ci-check.sh 检查。
+# 范围：仅编译、测试与脚本语法/SQL 语法/脱敏检查；不部署、不推送、不接触内网数据库/镜像仓库/令牌。
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - develop
+      - 'feature/**'
+      - 'release/**'
+      - 'hotfix/**'
+      - 't3/**'
+  pull_request:
+    branches:
+      - master
+      - develop
+      - 'feature/**'
+      - 'release/**'
+      - 'hotfix/**'
+      - 't3/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (JDK 17 Temurin / Maven verify)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: mvn -B verify
+        run: bash scripts/ci-check.sh backend
+
+  frontend:
+    name: Frontend (Node 22.11.0 / npm 10)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.11.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: npm ci / typecheck / test / build
+        run: bash scripts/ci-check.sh frontend
+
+  sql-syntax:
+    name: SQL syntax (pglast)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install public CI tool pglast
+        run: python3 -m pip install --disable-pip-version-check "pglast==7.25"
+      - name: Parse baseline and verify SQL
+        run: python3 scripts/ci-check-sql.py
+
+  gates:
+    name: Script syntax / LF / desensitization
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install public CI tools
+        run: python3 -m pip install --disable-pip-version-check "PyYAML==6.0.2"
+      - name: Shell / Python / YAML syntax and LF
+        run: bash scripts/ci-check-syntax.sh
+      - name: Desensitization and public dependency scan
+        run: python3 scripts/ci-check-secrets.py

@@ -1,0 +1,53 @@
+# Gitee Go 原生流水线（目录 .workflow/，version 1.0 语义，非 Gitee Actions）
+# 与 GitHub Actions .github/workflows/ci.yml 执行同一套 scripts/ci-check.sh 检查。
+# 范围：仅编译、测试与脚本语法 / SQL 语法 / 脱敏检查；不部署、不推送、不接触内网数据库/镜像仓库/令牌。
+version: '1.0'
+name: itpm-ci
+displayName: 'IT 项目管理系统 CI（阶段 0）'
+
+triggers:
+  push:
+    branches:
+      include:
+        - '^(master|develop|feature/.*|release/.*|hotfix/.*|t3/.*)$'
+  pr:
+    branches:
+      include:
+        - '^(master|develop|feature/.*|release/.*|hotfix/.*|t3/.*)$'
+
+stages:
+  - stage: verify
+    displayName: 编译、测试与脚本校验
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: build@maven
+        name: backend
+        displayName: 后端 JDK 17 Temurin + mvn -B verify
+        jdkVersion: '17'
+        mavenVersion: '3.6.3'
+        commands: |
+          set -eu
+          # ci-check.sh 强制校验 JDK 17 Temurin（缺失时从清华 Adoptium 镜像/Adoptium API 安装）
+          bash scripts/ci-check.sh backend
+      - step: build@maven
+        name: frontend
+        displayName: 前端 Node 22.11.0 / npm 10 + 类型检查、测试、构建
+        jdkVersion: '17'
+        mavenVersion: '3.6.3'
+        commands: |
+          set -eu
+          # Gitee Go 的 build@nodejs 插件仅提供 ≤15.12.0 且基础镜像为 CentOS 7.6（glibc 2.17）；
+          # build@maven 为 CentOS 8.3（glibc 2.28），ci-check.sh 实际安装并校验 Node 22.11.0 + npm 10。
+          bash scripts/ci-check.sh frontend
+      - step: build@python
+        name: gates
+        displayName: SQL 语法 / 脚本语法 / 脱敏扫描
+        pythonVersion: '3.9'
+        commands: |
+          set -eu
+          # pglast 7.25 提供 cp39 manylinux wheel，适配 Gitee Go build@python 3.9（CentOS 8.3）
+          python3 -m pip install --disable-pip-version-check "pglast==7.25" "PyYAML==6.0.2" -i https://pypi.tuna.tsinghua.edu.cn/simple \
+            || python3 -m pip install --disable-pip-version-check "pglast==7.25" "PyYAML==6.0.2"
+          python3 -c 'import pglast; print("pglast", pglast.__version__)'
+          bash scripts/ci-check.sh gates

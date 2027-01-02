@@ -1,0 +1,7 @@
+# 受控独立迁移入口：SPRING_PROFILES_ACTIVE=migrate
+# 仅初始化 DataSource 与 Flyway，不启动 Web、Redis、Quartz、Security 与 JWT 校验
+spring:
+  main:
+    web-application-type: none
+  flyway:
+    enabled: false
