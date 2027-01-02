@@ -1,4 +1,4 @@
-import { watch, type Directive, type DirectiveBinding, type WatchHandle } from 'vue'
+import { shallowReactive, watchEffect, type Directive, type WatchHandle } from 'vue'
 import { getActivePinia } from 'pinia'
 import { usePermissionStore } from '@/stores/permission'
 
@@ -9,6 +9,7 @@ interface PermState {
   anchor: Comment
   removed: boolean
   stopWatch: WatchHandle | null
+  requirement: { codes: PermValue; any: boolean }
 }
 
 const states = new WeakMap<HTMLElement, PermState>()
@@ -23,12 +24,8 @@ function hasPermission(value: PermValue, any: boolean): boolean {
     : required.every((code) => store.hasPerm(code))
 }
 
-function syncVisibility(
-  el: HTMLElement,
-  binding: DirectiveBinding<PermValue>,
-  state: PermState,
-): void {
-  const allowed = hasPermission(binding.value, Boolean(binding.modifiers.any))
+function syncVisibility(el: HTMLElement, state: PermState): void {
+  const allowed = hasPermission(state.requirement.codes, state.requirement.any)
   if (allowed && state.removed) {
     state.parent.insertBefore(el, state.anchor)
     state.removed = false
@@ -48,22 +45,27 @@ export const permDirective: Directive<HTMLElement, PermValue> = {
     if (!parent) return
     const anchor = document.createComment('v-perm')
     parent.insertBefore(anchor, el)
-    const state: PermState = { parent, anchor, removed: false, stopWatch: null }
+    const state: PermState = {
+      parent,
+      anchor,
+      removed: false,
+      stopWatch: null,
+      requirement: shallowReactive({ codes: binding.value, any: Boolean(binding.modifiers.any) }),
+    }
     states.set(el, state)
-    syncVisibility(el, binding, state)
+    syncVisibility(el, state)
 
     // 权限码可因登录、刷新或登出独立变化，不能依赖宿主组件重渲染
     if (getActivePinia()) {
-      state.stopWatch = watch(
-        () => hasPermission(binding.value, Boolean(binding.modifiers.any)),
-        () => syncVisibility(el, binding, state),
-        { flush: 'post' },
-      )
+      state.stopWatch = watchEffect(() => syncVisibility(el, state), { flush: 'post' })
     }
   },
   updated(el, binding) {
     const state = states.get(el)
-    if (state) syncVisibility(el, binding, state)
+    if (!state) return
+    state.requirement.codes = binding.value
+    state.requirement.any = Boolean(binding.modifiers.any)
+    syncVisibility(el, state)
   },
   unmounted(el) {
     const state = states.get(el)
